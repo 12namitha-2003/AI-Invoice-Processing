@@ -1,0 +1,38 @@
+{
+    "document_type": "INVOICE",
+    "invoice_number": null,
+    "invoice_date": null,
+    "due_date": null,
+    "po_number": null,
+    "currency": null,
+    "supplier": {
+        "name": null,
+        "address": null,
+        "tax_id": null,
+        "email": null,
+        "website": null
+    },
+    "buyer": {
+        "name": null,
+        "address": null,
+        "phone": null,
+        "email": null,
+        "tax_id": null
+    },
+    "line_items": [
+        {
+            "description": null,
+            "quantity": null,
+            "unit_price": null,
+            "total": null
+        }
+    ],
+    "financials": {
+        "subtotal": null,
+        "discount": null,
+        "tax": null,
+        "total": null,
+        "calculated_total": null,
+        "difference": null
+    }
+}
