@@ -689,6 +689,7 @@ This is a simplified overview. Additional project files and modules may exist in
 # 12. Demo
 
 The demo video walks through the AIVA application and demonstrates its main workflow.
+https://drive.google.com/drive/folders/1NO5DMYk-tWjymuVY5EGeNNcylPylLeOt?usp=sharing
 
 
 
