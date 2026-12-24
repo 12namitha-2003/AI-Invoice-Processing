@@ -689,6 +689,7 @@ This is a simplified overview. Additional project files and modules may exist in
 # 12. Demo
 
 The demo video walks through the AIVA application and demonstrates its main workflow.
+
 https://drive.google.com/drive/folders/1NO5DMYk-tWjymuVY5EGeNNcylPylLeOt?usp=sharing
 
 
@@ -699,8 +700,3 @@ https://drive.google.com/drive/folders/1NO5DMYk-tWjymuVY5EGeNNcylPylLeOt?usp=sha
 
 ---
 
-## Final note
-
-AIVA is a prototype demonstrating how document AI, local language models, deterministic verification, and human oversight can work together to improve invoice-processing workflows.
-
-The central design principle is that **AI assists with understanding and extracting invoice information, Python validates important business rules, and humans retain control over financial decisions.**
