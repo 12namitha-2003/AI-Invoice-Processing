@@ -94,25 +94,20 @@ These questions matter because a prototype's assumptions should not automaticall
 
 # 3. Assumptions I made
 
-I made the following assumptions to keep the prototype focused and implementable.
+## Assumptions I made
 
-1. **Different invoice layouts:** Supplier invoices may have different structures, so document understanding should not depend entirely on fixed positions.
-
-2. **Structured output:** The application needs structured invoice data rather than unorganized extracted text.
-
-3. **Independent verification:** AI-extracted financial values may be incorrect, so important calculations should be checked independently using Python.
-
-4. **Historical comparison:** Previously processed invoices should be available for duplicate comparison.
-
-5. **Human oversight:** An AI-generated result should never be considered final financial approval.
-
-6. **Local inference:** Running the Qwen model locally through Ollama is preferred to avoid paid model API calls during inference.
-
-7. **Prototype scope:** The application focuses on invoice extraction, verification, storage, and review. It does not implement the council's complete accounting or payment workflow.
-
-8. **Review of uncertain results:** Missing, inconsistent, or potentially duplicated information should be presented as warnings for human review.
-
----
+1. Supplier invoices may come in different formats, layouts, and document qualities.
+2. The essential invoice information includes supplier details, invoice number, invoice date, due date, line items, subtotal, tax, and total amount.
+3. AI-extracted information may contain errors, so required fields and financial calculations must be independently validated using Python.
+4. Previously processed invoices are stored in PostgreSQL and can be compared with newly uploaded invoices to identify possible duplicates.
+5. I assumed that duplicate detection should use two levels of comparison:
+   - **Exact duplicate:** The normalized supplier name and invoice number match.
+   - **Potential duplicate:** If invoice numbers differ, the system compares the supplier name, invoice date, currency, and total amount (within ₹0.01). This helps identify duplicate submissions that might otherwise be missed by checking invoice numbers alone.
+6. Duplicate matches should be flagged for human review rather than automatically rejected or deleted.
+7. I assumed document understanding and structured information extraction should be separate stages. Therefore, IBM Granite Docling V2 understands the invoice content and layout, while Qwen2.5 3B interprets the extracted content and converts it into structured JSON. This separation makes the processing pipeline modular and allows each stage to be evaluated independently.
+8. Local AI model execution through Ollama is preferred to reduce dependence on paid external inference APIs.
+9. The application is intended to assist accounts staff with invoice processing, not replace human approval or the council's existing accounting procedures.
+10. Council-specific financial rules, tax policies, access permissions, and document-retention requirements would need confirmation before production deployment.
 
 # 4. What I built and how it works
 
@@ -189,6 +184,14 @@ AIVA consists of four main parts:
                    v
            HUMAN REVIEWER
 ```
+
+## Model Evaluation Notebook
+
+I conducted experiments with IBM Granite Docling V2 to evaluate its document-understanding capabilities using invoice samples.
+
+The notebook includes the model setup, environment configuration, model loading, invoice testing, and examination of the extracted results.
+
+**[View IBM Granite Model Evaluation Notebook](notebooks/ibm_grantie_model%20evaluation.ipynb)**
 
 The two AI models have separate responsibilities. Python performs the deterministic checks after the AI extraction stage.
 
