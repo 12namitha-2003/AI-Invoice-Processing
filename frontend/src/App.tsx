@@ -35,12 +35,7 @@ export default function App() {
           }
         />
 
-        <Route
-          path="/signup"
-          element={
-            token ? <Navigate to="/dashboard" replace /> : <SignUp />
-          }
-        />
+        
 
         
 
