@@ -2,131 +2,130 @@ import json
 import re
 import time
 import html
+
+import os
+import io
 import requests
 
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
-from threading import Lock
-
-import torch
 from PIL import Image, ImageOps
-from transformers import AutoProcessor, AutoModelForImageTextToText
+
 
 
 # ============================================================
 # MODEL CONFIGURATION
 # ============================================================
+GRANITE_API_URL = os.getenv("GRANITE_API_URL")
+GRANITE_API_KEY = os.getenv("GRANITE_API_KEY")
 
-MODEL_ID = "ibm-granite/granite-docling-v2-500m"
-
-OLLAMA_URL = "http://localhost:11434/api/generate"
-QWEN_MODEL = "qwen2.5:3b"
-
-processor = None
-model = None
-
-model_load_lock = Lock()
-inference_lock = Lock()
+GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions"
+QWEN_MODEL = "qwen/qwen3.8-27b"
 
 
-# ============================================================
-# GRANITE MODEL LOADING
-# ============================================================
 
-def load_model():
-    global processor, model
 
-    with model_load_lock:
 
-        if model is not None:
-            return
 
-        print("Loading Granite processor...", flush=True)
-
-        processor = AutoProcessor.from_pretrained(MODEL_ID)
-
-        print("Loading Granite model...", flush=True)
-
-        model = AutoModelForImageTextToText.from_pretrained(
-            MODEL_ID,
-            dtype=torch.float16,
-            device_map="auto",
-            use_kernels=False,
-        )
-
-        model.eval()
-
-        print("Granite loaded successfully!", flush=True)
 
 
 # ============================================================
-# QWEN TEXT GENERATION THROUGH OLLAMA
+# QWEN TEXT GENERATION THROUGH GROQ API
 # ============================================================
 
 def generate_text(prompt, max_new_tokens=4096):
     """
-    Send extracted invoice text to Qwen2.5 3B
-    using the Ollama local API.
-
-    Granite is not used for this stage.
+    Send extracted invoice text to Qwen 3.8 27B
+    using the Groq hosted API.
     """
+
+    groq_api_key = os.getenv("GROQ_API_KEY")
+
+    if not groq_api_key:
+        raise ValueError(
+            "GROQ_API_KEY environment variable is missing."
+        )
 
     payload = {
         "model": QWEN_MODEL,
-        "prompt": prompt,
+        "messages": [
+            {
+                "role": "user",
+                "content": prompt
+            }
+        ],
+        "temperature": 0,
+        "max_completion_tokens": max_new_tokens,
         "stream": False,
-        "format": "json",
-        "options": {
-            "temperature": 0,
-            "num_predict": max_new_tokens,
+        "response_format": {
+            "type": "json_object"
         },
+        "reasoning_effort": "none",
+        "reasoning_format": "hidden"
+    }
+
+    headers = {
+        "Authorization": f"Bearer {groq_api_key}",
+        "Content-Type": "application/json"
     }
 
     try:
 
         print(
-            "Sending invoice text to Qwen2.5 3B...",
-            flush=True,
+            f"Sending invoice text to {QWEN_MODEL} through Groq...",
+            flush=True
         )
 
         response = requests.post(
-            OLLAMA_URL,
+            GROQ_API_URL,
+            headers=headers,
             json=payload,
-            timeout=300,
+            timeout=300
         )
 
         response.raise_for_status()
 
         result = response.json()
 
-        generated_text = result.get("response", "")
+        actual_model = result.get("model", "unknown")
 
-        if not generated_text.strip():
+        generated_text = (
+            result.get("choices", [{}])[0]
+            .get("message", {})
+            .get("content", "")
+        )
+
+        if not generated_text or not generated_text.strip():
 
             raise ValueError(
                 "Qwen returned an empty response."
             )
 
+        print(
+            f"Groq model used: {actual_model}",
+            flush=True
+        )
+
         return generated_text.strip()
-
-    except requests.exceptions.ConnectionError as exc:
-
-        raise RuntimeError(
-            "Could not connect to Ollama. "
-            "Make sure Ollama is running at "
-            "http://localhost:11434."
-        ) from exc
 
     except requests.exceptions.Timeout as exc:
 
         raise RuntimeError(
-            "Qwen inference timed out."
+            "Qwen inference through Groq timed out."
+        ) from exc
+
+    except requests.exceptions.HTTPError as exc:
+
+        error_detail = response.text[:2000]
+
+        raise RuntimeError(
+            f"Groq API returned an error: {error_detail}"
         ) from exc
 
     except requests.exceptions.RequestException as exc:
 
         raise RuntimeError(
-            f"Ollama request failed: {exc}"
+            f"Could not connect to Groq API: {exc}"
         ) from exc
 
 
@@ -134,75 +133,52 @@ def generate_text(prompt, max_new_tokens=4096):
 # GRANITE DOCUMENT RECOGNITION
 # ============================================================
 
+
 def generate_doclang(image):
 
-    load_model()
+    granite_api_url = os.getenv("GRANITE_API_URL")
+    granite_api_key = os.getenv("GRANITE_API_KEY")
 
-    messages = [
-        {
-            "role": "user",
-            "content": [
-                {
-                    "type": "image",
-                    "image": image,
-                },
-                {
-                    "type": "text",
-                    "text": "<doclang>",
-                },
-            ],
-        }
-    ]
+    if not granite_api_url or not granite_api_key:
+        raise ValueError("Granite API environment variables are missing.")
 
-    inputs = processor.apply_chat_template(
-        messages,
-        add_generation_prompt=True,
-        tokenize=True,
-        return_dict=True,
-        return_tensors="pt",
-    ).to(model.device)
+    print("Sending invoice to Granite API...", flush=True)
 
-    print(
-        "Reading invoice with Granite...",
-        flush=True,
-    )
+    image_buffer = io.BytesIO()
+    image.save(image_buffer, format="PNG")
+    image_buffer.seek(0)
 
-    with inference_lock:
-
-        with torch.inference_mode():
-
-            outputs = model.generate(
-                **inputs,
-                max_new_tokens=8192,
-                do_sample=False,
+    response = requests.post(
+        f"{granite_api_url.rstrip('/')}/extract",
+        headers={
+            "X-API-Key": granite_api_key
+        },
+        files={
+            "file": (
+                "invoice.png",
+                image_buffer,
+                "image/png"
             )
-
-    generated = outputs[0][
-        inputs["input_ids"].shape[1]:
-    ]
-
-    raw_doclang = processor.decode(
-        generated,
-        skip_special_tokens=False,
+        },
+        timeout=300
     )
 
-    raw_doclang = raw_doclang.removesuffix(
-        processor.tokenizer.eos_token
-    ).strip()
+    response.raise_for_status()
+
+    result = response.json()
+    raw_doclang = result.get("doclang", "").strip()
 
     print("\n========== RAW DOCLANG ==========")
-
     print(repr(raw_doclang))
-
     print("========== END RAW DOCLANG ==========")
 
     if not raw_doclang or raw_doclang == "<doclang/>":
-
         raise ValueError(
             "Granite returned an empty DocLang document."
         )
 
     return raw_doclang
+
 
 
 # ============================================================
@@ -1038,7 +1014,7 @@ Return the completed JSON object only.
 """
 
     print(
-        "Sending invoice text to Qwen2.5 3B...",
+        "Sending invoice text to Qwen 3.8 27B through Groq...",
         flush=True,
     )
 
