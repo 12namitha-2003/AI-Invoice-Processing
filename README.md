@@ -652,42 +652,86 @@ Open the local address displayed by Vite.
 
 ---
 
-# 11. Project structure
 
-The repository is organized into separate frontend, backend, and evaluation areas.
-
-```text
 AI-Invoice-Processing/
 │
-├── backend/
-│   ├── app/
-│   │   ├── api/
-│   │   │   └── invoices.py
-│   │   ├── models/
-│   │   │   └── invoice.py
-│   │   ├── services/
-│   │   │   └── granite.py
-│   │   └── main.py
-│   ├── requirements.txt
-│   └── .env
+├── ai_invoice_connected/
+│   │
+│   ├── backend/
+│   │   ├── app/
+│   │   │   ├── api/
+│   │   │   │   ├── __init__.py
+│   │   │   │   ├── auth.py
+│   │   │   │   └── invoices.py
+│   │   │   │
+│   │   │   ├── core/
+│   │   │   │   ├── __init__.py
+│   │   │   │   └── security.py
+│   │   │   │
+│   │   │   ├── database/
+│   │   │   │   ├── __init__.py
+│   │   │   │   └── connection.py
+│   │   │   │
+│   │   │   ├── models/
+│   │   │   │   ├── __init__.py
+│   │   │   │   ├── invoice.py
+│   │   │   │   └── user.py
+│   │   │   │
+│   │   │   ├── schemas/
+│   │   │   │   ├── __init__.py
+│   │   │   │   └── user.py
+│   │   │   │
+│   │   │   ├── services/
+│   │   │   │   ├── __init__.py
+│   │   │   │   └── granite.py
+│   │   │   │
+│   │   │   └── main.py
+│   │   │
+│   │   ├── uploads/
+│   │   │   └── .gitkeep
+│   │   │
+│   │   ├── test_granite.py
+│   │   ├── requirements.txt
+│   │   └── .gitignore
+│   │
+│   ├── frontend/
+│   │   ├── src/
+│   │   │   ├── components/
+│   │   │   │   ├── aiva/
+│   │   │   │   ├── layout/
+│   │   │   │   ├── shared/
+│   │   │   │   └── ui/
+│   │   │   │
+│   │   │   ├── hooks/
+│   │   │   ├── lib/
+│   │   │   ├── pages/
+│   │   │   ├── services/
+│   │   │   ├── types/
+│   │   │   │
+│   │   │   ├── App.tsx
+│   │   │   ├── App.css
+│   │   │   ├── index.css
+│   │   │   └── main.tsx
+│   │   │
+│   │   ├── index.html
+│   │   ├── package.json
+│   │   ├── package-lock.json
+│   │   ├── vite.config.ts
+│   │   ├── tailwind.config.js
+│   │   ├── postcss.config.js
+│   │   └── tsconfig.json
+│   │
+│   ├── notebooks/
+│   │   └── ibm_grantie_model evaluation.ipynb
+│   │
+│   ├── demo/
+│   │   └── invoice_demo.mp4
+│   │
+│   ├── .gitignore
+│   └── README.md
 │
-├── frontend/
-│   └── src/
-│       ├── pages/
-│       └── services/
-│
-├── notebooks/
-│   └── ibm_grantie_model evaluation.ipynb
-│
-├── demo/
-│   └── invoice_demo (1).mp4
-│
-└── README.md
-```
+└── project-structure.txt
 
-This is a simplified overview. Additional project files and modules may exist in the repository.
-
----
 
 # 12. Demo
 
