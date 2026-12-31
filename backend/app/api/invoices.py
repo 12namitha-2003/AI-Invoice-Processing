@@ -22,7 +22,7 @@ from app.models.invoice import (
     Invoice,
     ReviewHistory,
 )
-from app.services.granite import extract_invoice
+from app.services.granite_qwen3_8b import extract_invoice
 
 
 router = APIRouter(tags=["AIVA"])
