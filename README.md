@@ -1,3 +1,4 @@
+
 # AIVA – AI-Powered Invoice Processing and Verification System
 
 **Challenge:** AI-Powered Invoice Processing  
@@ -9,7 +10,7 @@ The purpose of AIVA is to reduce repetitive manual data entry and help accounts 
 
 ---
 
-# 1. The problem, in my words
+# 1. The problem
 
 A city council accounts team receives invoices from different suppliers. These invoices may have different layouts, formats, fonts, table structures, and levels of image quality.
 
@@ -104,10 +105,12 @@ These questions matter because a prototype's assumptions should not automaticall
    - **Exact duplicate:** The normalized supplier name and invoice number match.
    - **Potential duplicate:** If invoice numbers differ, the system compares the supplier name, invoice date, currency, and total amount (within ₹0.01). This helps identify duplicate submissions that might otherwise be missed by checking invoice numbers alone.
 6. Duplicate matches should be flagged for human review rather than automatically rejected or deleted.
-7. I assumed document understanding and structured information extraction should be separate stages. Therefore, IBM Granite Docling V2 understands the invoice content and layout, while Qwen2.5 3B interprets the extracted content and converts it into structured JSON. This separation makes the processing pipeline modular and allows each stage to be evaluated independently.
+7. Document understanding and structured information extraction are separate stages. IBM Granite Docling V2 understands invoice content and layout, while Qwen interprets the extracted content and converts it into structured JSON.
 8. Local AI model execution through Ollama is preferred to reduce dependence on paid external inference APIs.
 9. The application is intended to assist accounts staff with invoice processing, not replace human approval or the council's existing accounting procedures.
 10. Council-specific financial rules, tax policies, access permissions, and document-retention requirements would need confirmation before production deployment.
+
+---
 
 # 4. What I built and how it works
 
@@ -129,60 +132,82 @@ AIVA consists of four main parts:
 | Build tool | Vite | Frontend development and build tooling. |
 | Backend | Python, FastAPI | API development and integration with Python AI libraries. |
 | Document understanding | IBM Granite Docling V2 500M | Understands document content and layout. |
-| Structured extraction | Qwen2.5 3B | Interprets extracted information and generates structured invoice data. |
+| Structured extraction | Qwen2.5 3B, Qwen 7B, Qwen3 8B | Tested for interpreting extracted invoice content and generating structured JSON. |
+| Current extraction model | Qwen3 8B | Used in the current invoice extraction pipeline. |
 | Model runtime | Ollama | Runs Qwen locally. |
 | Database | PostgreSQL | Stores invoice information and application records. |
 | Database ORM | SQLAlchemy | Interacts with PostgreSQL through Python objects and queries. |
 | Data validation | Pydantic and Python | Validates API data structures and application-level information. |
 | API communication | Axios | Connects the React frontend to the FastAPI backend. |
 
+### Tested AI model combinations
+
+I tested three Qwen model combinations with IBM Granite Docling V2 for invoice information extraction.
+
+| Combination | Document understanding | Structured extraction |
+|---|---|---|
+| Combination 1 | Granite Docling V2 500M | Qwen2.5 3B |
+| Combination 2 | Granite Docling V2 500M | Qwen 7B |
+| Combination 3 | Granite Docling V2 500M | Qwen3 8B |
+
+The Qwen 7B and Qwen3 8B combinations provided better extraction results in the tests compared with the smaller Qwen model.
+
+The current implementation uses Granite Docling V2 500M with Qwen3 8B through Ollama.
+
 ## 4.2 Complete system architecture
 
 ```text
-                 USER
-                   |
-                   v
-          REACT + TYPESCRIPT
-             FRONTEND
-                   |
-                   | Upload invoice
-                   v
-             FASTAPI BACKEND
-                   |
-                   v
-          DOCUMENT PROCESSING
-                   |
-                   v
-       IBM GRANITE DOCLING V2
-       Document understanding
-       Content and layout extraction
-                   |
-                   v
-            EXTRACTED CONTENT
-                   |
-                   v
-             QWEN 2.5 3B
-         Running through Ollama
-                   |
-                   v
-         STRUCTURED INVOICE JSON
-                   |
-                   v
-          PYTHON VERIFICATION
-          /        |          \
-         /         |           \
-   Field checks  Financial    Duplicate
-                 checks       detection
-         \         |           /
-          \        |          /
-                   v
-            POSTGRESQL
-                   |
-                   v
-          REACT REVIEW DASHBOARD
-                   |
-                   v
-           HUMAN REVIEWER
+                         USER
+                           |
+                           v
+                  REACT + TYPESCRIPT
+                      FRONTEND
+                           |
+                           | Upload invoice
+                           v
+                    FASTAPI BACKEND
+                           |
+                           v
+                   DOCUMENT PROCESSING
+                           |
+                           v
+                IBM GRANITE DOCLING V2
+                Document understanding
+                Content and layout extraction
+                           |
+                           v
+                    EXTRACTED DOCLANG
+                           |
+                           v
+                PYTHON DOCLANG CONVERTER
+                   Readable text
+                           |
+                           v
+                      QWEN3 8B
+                   Running through Ollama
+                           |
+                           v
+                STRUCTURED INVOICE JSON
+                           |
+                           v
+                 PYTHON NORMALIZATION
+                           |
+                           v
+                 PYTHON VERIFICATION
+                  /        |        \
+                 /         |         \
+           Field checks  Financial   Duplicate
+                         checks      detection
+                 \         |         /
+                  \        |        /
+                           v
+                       POSTGRESQL
+                           |
+                           v
+                 REACT REVIEW DASHBOARD
+                           |
+                           v
+                    HUMAN REVIEWER
 ```
 
 ## Model Evaluation Notebook
@@ -218,13 +243,15 @@ Invoices may contain:
 - Subtotals, taxes, and final totals.
 - Multiple sections with different formatting.
 
-Granite Docling helps identify document content and layout so that the next stage can interpret the information.
+Granite Docling helps identify document content and layout and generates DocLang for the next stage.
 
 **Why I chose it:** Traditional fixed-position extraction can become difficult to maintain when invoices have different layouts. A document-understanding approach is more suitable for this type of input.
 
-### Step 3: Structured information extraction using Qwen2.5 3B
+### Step 3: Structured information extraction using Qwen3 8B
 
-Granite's extracted document content is passed to Qwen2.5 3B, which runs locally through Ollama.
+The DocLang generated by Granite is converted into readable text using Python.
+
+The converted text is passed to Qwen3 8B, which runs locally through Ollama.
 
 Qwen interprets the content and maps the information into the application's expected JSON structure.
 
@@ -262,11 +289,12 @@ This is an illustrative example of the expected structure, not a claim that ever
 Granite Docling and Qwen have different responsibilities:
 
 - Granite Docling focuses on document understanding and layout.
+- Python converts the DocLang output into readable text.
 - Qwen focuses on interpreting the extracted content and mapping it into the application's structured format.
 
-Using two models introduces additional processing time and resource requirements. I chose this separation to make the extraction stages more modular and easier to evaluate independently.
+I tested three Qwen combinations with Granite: Qwen2.5 3B, Qwen 7B, and Qwen3 8B. The Qwen 7B and Qwen3 8B combinations provided better extraction results in the tests. Qwen3 8B is used in the current implementation.
 
-A single-model pipeline could also be considered if it provides sufficient extraction quality.
+Using two models introduces additional processing time and resource requirements. I chose this separation to make the extraction stages more modular and easier to evaluate independently.
 
 ### Step 4: Python-based verification
 
@@ -286,9 +314,25 @@ The verification stage checks information such as:
 
 Missing required information can be flagged for review.
 
-**Financial checks**
+**Line-item and financial checks**
 
 For example:
+
+```text
+Quantity   = 10
+Unit price = 100
+Amount     = 1000
+```
+
+The backend independently calculates:
+
+```text
+Expected line-item amount = Quantity × Unit price
+                          = 10 × 100
+                          = 1000
+```
+
+It also calculates the expected invoice total:
 
 ```text
 Subtotal = 1000
@@ -296,17 +340,21 @@ Tax      = 180
 Total    = 1180
 ```
 
-The backend can independently calculate:
+The backend compares the calculated values with the extracted values.
 
-```text
-Expected total = Subtotal + Tax
-               = 1000 + 180
-               = 1180
-```
+If the values do not match within the applicable tolerance, the application flags the invoice for review.
 
-It then compares the expected total with the extracted total.
+**Invoice classification**
 
-If the values do not match within the applicable tolerance, the application can raise a verification warning.
+The current verification logic uses:
+
+- **PASS:** A particular validation check succeeds.
+- **REVIEW:** A field is missing or a validation check needs attention.
+- **COMPLETE:** All configured checks pass.
+- **INCOMPLETE:** One or more checks require attention.
+- **NOT_APPLICABLE:** The document is not classified as an invoice.
+
+Technical processing errors are handled separately through exceptions.
 
 The exact financial rules should be aligned with the council's tax and rounding policies before production use.
 
@@ -412,9 +460,23 @@ A document-understanding model is useful because it can provide more context abo
 
 OCR can still be useful as part of a document-processing pipeline, particularly for scanned images.
 
-## Why Qwen2.5 3B?
+## Why combine Granite Docling and Qwen?
 
-I selected a relatively small model to explore local inference without depending on a paid hosted model API.
+I tested three combinations:
+
+1. Granite Docling V2 500M + Qwen2.5 3B.
+2. Granite Docling V2 500M + Qwen 7B.
+3. Granite Docling V2 500M + Qwen3 8B.
+
+The Qwen 7B and Qwen3 8B combinations provided better extraction results in the tests.
+
+Granite handles document understanding, while Qwen interprets the extracted content and generates structured JSON.
+
+The current implementation uses Qwen3 8B.
+
+## Why Qwen3 8B?
+
+I selected Qwen3 8B after testing different Qwen model combinations with Granite Docling V2.
 
 It is responsible for interpreting the extracted content and generating the application's structured output.
 
@@ -458,6 +520,7 @@ The evaluation focused on the individual stages of the processing pipeline.
 |---|---|
 | Document understanding | Whether the document content could be extracted and interpreted. |
 | Structured extraction | Whether invoice details were mapped into the expected JSON fields. |
+| Model combinations | Tested Granite Docling V2 with three Qwen model configurations. |
 | Field validation | Whether required information could be identified as missing. |
 | Financial verification | Whether extracted financial values could be checked independently. |
 | Duplicate detection | Whether exact and potential duplicate rules identified matching records. |
@@ -465,9 +528,23 @@ The evaluation focused on the individual stages of the processing pipeline.
 | Backend | Whether the application APIs supported the invoice-processing workflow. |
 | Frontend | Whether invoice details and verification results could be displayed. |
 
+### Model combination testing
+
+The three tested combinations were:
+
+- Granite Docling V2 500M + Qwen2.5 3B.
+- Granite Docling V2 500M + Qwen 7B.
+- Granite Docling V2 500M + Qwen3 8B.
+
+The Qwen 7B and Qwen3 8B combinations provided better extraction results in the tests. Qwen3 8B is used in the current implementation.
+
 ### Important evaluation considerations
 
 A successful model response does not automatically mean the extracted information is correct.
+
+During invoice testing, I checked how extracted fields were handled by the Python verification stage. For example, a missing supplier name and a mismatch between the calculated and printed invoice total were flagged for review.
+
+This demonstrates why extraction and financial verification are separate stages.
 
 For a more complete evaluation, I would measure:
 
@@ -491,10 +568,13 @@ AI tools supported both the implementation process and the application's documen
 **IBM Granite Docling V2**
 - Used for document understanding.
 - Helps extract invoice content and layout.
+- Generates DocLang for further processing.
 
-**Qwen2.5 3B**
-- Interprets extracted invoice content.
-- Generates structured invoice information.
+**Qwen2.5 3B, Qwen 7B and Qwen3 8B**
+- Tested for structured invoice extraction.
+- Interpret the content extracted by Granite.
+- Generate structured invoice information in JSON format.
+- Qwen3 8B is used in the current implementation.
 
 **Ollama**
 - Runs Qwen locally.
@@ -525,6 +605,7 @@ The human reviewer remains responsible for final decisions.
 The current prototype focuses on the core invoice-processing workflow. The following improvements would make it more reliable and suitable for real-world deployment.
 
 **1. Improve extraction accuracy**
+- Fine-tune Qwen3 8B using labelled invoice data.
 - Add field-level confidence scores.
 - Improve handling of rotated, blurred, and low-quality scans.
 - Test more supplier invoice layouts.
@@ -569,7 +650,7 @@ It is important to distinguish the current prototype from a production accountin
 - Human review is required before any financial approval.
 - The prototype does not initiate payments or replace the council's accounting system.
 
-**Document format note:** The current Granite extraction implementation must be checked for PDF support. If it requires PDF pages to be converted into images first, that conversion step must be configured before claiming end-to-end PDF processing.
+**Document format note:** The current Granite extraction implementation rejects PDF files. PDF pages need to be converted into images before processing.
 
 ---
 
@@ -600,7 +681,7 @@ Do not upload `.env` files, database passwords, API keys, or private invoice doc
 ## Step 3: Set up the backend
 
 ```bash
-cd backend
+cd ai_invoice_connected/backend
 python -m venv venv
 ```
 
@@ -618,10 +699,10 @@ pip install -r requirements.txt
 
 ## Step 4: Start Ollama
 
-Install Ollama and download the Qwen model:
+Install Ollama and download the current Qwen model:
 
 ```bash
-ollama pull qwen2.5:3b
+ollama pull qwen3:8b
 ```
 
 Ensure the Ollama service is running and accessible to the backend.
@@ -641,7 +722,7 @@ uvicorn app.main:app --reload
 Open a second terminal:
 
 ```bash
-cd frontend
+cd ai_invoice_connected/frontend
 npm install
 npm run dev
 ```
@@ -652,7 +733,9 @@ Open the local address displayed by Vite.
 
 ---
 
+# 11. Project structure
 
+```text
 AI-Invoice-Processing/
 │
 ├── ai_invoice_connected/
@@ -731,7 +814,9 @@ AI-Invoice-Processing/
 │   └── README.md
 │
 └── project-structure.txt
+```
 
+---
 
 # 12. Demo
 
@@ -739,11 +824,8 @@ The demo video walks through the AIVA application and demonstrates its main work
 
 https://drive.google.com/drive/folders/1NO5DMYk-tWjymuVY5EGeNNcylPylLeOt?usp=sharing
 
-
+---
 
 # 13. Repository
 
 **GitHub:** https://github.com/12namitha-2003/AI-Invoice-Processing
-
----
-
