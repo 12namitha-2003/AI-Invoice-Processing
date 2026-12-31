@@ -604,53 +604,19 @@ The human reviewer remains responsible for final decisions.
 
 The current prototype focuses on the core invoice-processing workflow. The following improvements would make it more reliable and suitable for real-world deployment.
 
-**1. Improve extraction accuracy**
-- Fine-tune Qwen3 8B using labelled invoice data.
-- Add field-level confidence scores.
-- Improve handling of rotated, blurred, and low-quality scans.
-- Test more supplier invoice layouts.
-- Add stronger handling for multi-page invoices.
-
-**2. Improve verification**
-- Add configurable council-specific financial rules.
-- Validate tax calculations and rounding.
-- Add supplier tax identification checks.
-- Improve validation of line-item calculations.
-
-**3. Improve duplicate detection**
-- Consider supplier tax IDs and additional identifiers.
-- Add fuzzy matching for supplier names.
-- Evaluate line-item similarity.
-- Measure false-positive and false-negative rates.
-
-**4. Improve the review workflow**
-- Allow reviewers to correct extracted values.
-- Maintain an audit trail of changes.
-- Add role-based permissions.
-- Make uncertain fields easier to identify.
-
-**5. Improve production readiness**
-- Add automated backend and frontend tests.
-- Add secure document storage and access controls.
-- Introduce monitoring and structured error logging.
-- Evaluate performance with realistic invoice volumes.
-- Add deployment and backup procedures.
-
+**
+- Fine-tune Qwen3 8B using labelled invoice data to improve field extraction and structured JSON generation.
+- Evaluate the fine-tuned model against unseen invoices and compare its results with the current model.
+- Fine-tuning may improve extraction accuracy
 ---
 
 # 9. Limitations and scope
 
-It is important to distinguish the current prototype from a production accounting system.
 
-- AI extraction can produce incorrect or incomplete information.
-- Duplicate detection is based on the implemented comparison rules and may not identify every real-world duplicate.
-- Different invoice formats and poor-quality scans may affect extraction quality.
-- Local model performance depends on the hardware available.
-- Council-specific financial and compliance policies must be confirmed before production use.
-- Human review is required before any financial approval.
-- The prototype does not initiate payments or replace the council's accounting system.
+- The current AI extraction pipeline is not 100% accurate. Fine-tuning may improve its performance, but extracted information will still require independent validation and human review.
 
-**Document format note:** The current Granite extraction implementation rejects PDF files. PDF pages need to be converted into images before processing.
+
+
 
 ---
 
